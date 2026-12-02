@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolidCraft Airfoil &amp; 3B Spline Studio</title>
+  <meta name="description" content="SolidCraft icin parametrik Airfoil + Camberline ve 3B Nokta Listesi Spline yerel CAD uygulamasi." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 16c4-9 11-10 18-4" />
+          <path d="M3 16c6 3 13 1 18-4" opacity="0.55" />
+          <circle cx="3" cy="16" r="1.6" fill="currentColor" />
+          <circle cx="21" cy="12" r="1.6" fill="currentColor" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">SolidCraft CAD Studio</h1>
+        <span class="brand-sub">Airfoil &amp; Camberline · 3B Spline</span>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Calisma Modu">
+      <button type="button" class="tab-btn active" id="tab-btn-airfoil" data-tab="airfoil" role="tab" aria-selected="true">
+        Airfoil &amp; Camberline
+      </button>
+      <button type="button" class="tab-btn" id="tab-btn-spline" data-tab="spline" role="tab" aria-selected="false">
+        3B Spline (Nokta Listesi)
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <button type="button" class="cli-chip" id="btn-open-settings" title="SolidCraft CLI ve Canli MCP Ayarlari">
+        <span class="status-dot" id="cli-status-dot"></span>
+        <span id="cli-status-text">SolidCraft CLI kontrol ediliyor...</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== AIRFOIL & CAMBERLINE TAB ==================== -->
+  <main class="workspace" id="workspace-airfoil">
+    <aside class="panel sidebar">
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">1. Airfoil (.dat) Dosyasi</h2>
+          <button type="button" class="btn-link" id="btn-load-sample-airfoil">Ornek NACA 3515</button>
+        </div>
+        <div class="dropzone" id="airfoil-dropzone">
+          <input type="file" id="airfoil-file-input" accept=".dat,.txt" />
+          <div class="dropzone-main">.dat dosyasini surukleyin veya secin</div>
+          <div class="dropzone-sub">Selig ve Lednicer formatlari otomatik taninir</div>
+        </div>
+        <div class="file-meta-row">
+          <span class="file-badge empty" id="airfoil-file-badge">Henuz dosya yuklenmedi</span>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">2. Camberline Yontemi</h2>
+        </div>
+        <div class="segmented" role="group" aria-label="Camberline Yontemi">
+          <button type="button" class="seg-btn active" data-method="midpoint" id="btn-method-midpoint">Dikey Orta Egri</button>
+          <button type="button" class="seg-btn" data-method="medial" id="btn-method-medial">Ic Teget Cember</button>
+        </div>
+        <p class="hint-text" id="method-hint">
+          Standart aerodinamik tanim: y<sub>c</sub>(x) = (y<sub>ust</sub> + y<sub>alt</sub>) / 2. Ayri sketch icine normal cizgi olarak cizilir.
+        </p>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">3. Camberline Parametreleri</h2>
+        </div>
+
+        <div class="field">
+          <label for="af-stations">Nokta Sayisi (5 – 200)</label>
+          <div class="range-row">
+            <input type="range" id="af-stations-range" min="5" max="200" step="1" value="41" />
+            <input type="number" id="af-stations" min="5" max="200" step="1" value="41" />
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="af-spacing">Nokta Dagilimi</label>
+            <select id="af-spacing">
+              <option value="cosine" selected>Cosine (LE/TE yogun)</option>
+              <option value="uniform">Uniform (Esit aralik)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="af-curve-type">Cizim Tipi</label>
+            <select id="af-curve-type">
+              <option value="fit" selected>Fit-Point Spline</option>
+              <option value="line">Kirik Cizgi (Polyline)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="af-x-start">Baslangic (% chord)</label>
+            <input type="number" id="af-x-start" min="0" max="99" step="0.5" value="0" />
+          </div>
+          <div class="field">
+            <label for="af-x-end">Bitis (% chord)</label>
+            <input type="number" id="af-x-end" min="1" max="100" step="0.5" value="100" />
+          </div>
+        </div>
+
+        <div class="check-list">
+          <label class="check-item">
+            <input type="checkbox" id="af-chord-line" />
+            <span>Camberline sketch'ine yardimci veter cizgisi ekle</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="af-mark-max-camber" />
+            <span>Maksimum kamburluk noktasini isaretle</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">4. Airfoil Yerlesimi (insert_airfoil)</h2>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="af-chord">Veter / Chord (mm)</label>
+            <input type="number" id="af-chord" min="0.1" step="1" value="100" />
+          </div>
+          <div class="field">
+            <label for="af-plane">Sketch Duzlemi</label>
+            <select id="af-plane">
+              <option value="XY" selected>XY (Ust)</option>
+              <option value="XZ">XZ (On)</option>
+              <option value="YZ">YZ (Sag)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="af-pivot">Pivot Orani (0 = LE, 0.25 = c/4, 1 = TE)</label>
+          <input type="number" id="af-pivot" min="0" max="1" step="0.05" value="0" />
+          <div class="preset-row">
+            <button type="button" class="preset-btn" data-pivot="0">0 (LE)</button>
+            <button type="button" class="preset-btn" data-pivot="0.25">0.25 (c/4)</button>
+            <button type="button" class="preset-btn" data-pivot="0.5">0.50</button>
+            <button type="button" class="preset-btn" data-pivot="1">1.0 (TE)</button>
+          </div>
+        </div>
+
+        <div class="field-grid-3">
+          <div class="field">
+            <label for="af-at-x">Konum X</label>
+            <input type="number" id="af-at-x" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="af-at-y">Konum Y</label>
+            <input type="number" id="af-at-y" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="af-angle">Aci (deg)</label>
+            <input type="number" id="af-angle" step="0.5" value="0" />
+          </div>
+        </div>
+
+        <label class="check-item">
+          <input type="checkbox" id="af-flip" />
+          <span>Veter ekseninde aynala (Flip)</span>
+        </label>
+
+        <details class="advanced">
+          <summary>Gelismis: Sketch adlari ve mevcut .sc dosyasina ekleme</summary>
+          <div class="advanced-body">
+            <div class="field-grid">
+              <div class="field">
+                <label for="af-sketch-name">Airfoil Sketch Adi</label>
+                <input type="text" id="af-sketch-name" placeholder="Otomatik" />
+              </div>
+              <div class="field">
+                <label for="af-camber-name">Camberline Sketch Adi</label>
+                <input type="text" id="af-camber-name" placeholder="Otomatik" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="af-base-sc">Mevcut .sc dosyasina ekle (opsiyonel)</label>
+              <input type="file" id="af-base-sc" accept=".sc,.solidcraft" />
+            </div>
+          </div>
+        </details>
+      </section>
+    </aside>
+
+    <div class="stage-col">
+      <div class="banner" id="airfoil-banner"></div>
+
+      <section class="panel viewport-card">
+        <div class="viewport-bar">
+          <div class="viewport-bar-left">
+            <div class="segmented" style="width: auto;">
+              <button type="button" class="seg-btn active" id="af-view-vector">Canli Vektor</button>
+              <button type="button" class="seg-btn" id="af-view-render">SolidCraft PNG</button>
+            </div>
+          </div>
+          <div class="viewport-bar-right">
+            <span class="coord-readout mono" id="af-coord-readout">X: 0.00 mm · Y: 0.00 mm</span>
+            <button type="button" class="btn btn-sm" id="af-zoom-in" title="Yakinlastir">+</button>
+            <button type="button" class="btn btn-sm" id="af-zoom-out" title="Uzaklastir">-</button>
+            <button type="button" class="btn btn-sm" id="af-zoom-reset" title="Gorunumu Sifirla">Sifirla</button>
+          </div>
+        </div>
+
+        <div class="viewport-stage" id="af-viewport-stage">
+          <svg id="af-svg" viewBox="-10 -30 120 60" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="render-overlay hidden" id="af-render-overlay">
+            <img id="af-render-img" alt="SolidCraft Airfoil ve Camberline Render" />
+          </div>
+          <div class="empty-stage" id="af-empty-stage">
+            <div style="font-weight: 600; color: var(--ink-secondary);">Onizleme icin sol taraftan bir .dat airfoil dosyasi yukleyin</div>
+            <button type="button" class="btn btn-sm" id="btn-empty-load-sample">Ornek NACA 3515 Yukle</button>
+          </div>
+        </div>
+
+        <div class="viewport-legend">
+          <span class="legend-item"><span class="swatch airfoil"></span>Airfoil (insert_airfoil)</span>
+          <span class="legend-item"><span class="swatch camber"></span>Camberline (Ayri Sketch, Normal)</span>
+          <span class="legend-item"><span class="swatch chord"></span>Veter Cizgisi</span>
+          <span class="legend-item"><span class="swatch-dot camber"></span>Maks. Kamburluk</span>
+          <span class="legend-item"><span class="swatch-dot thick"></span>Maks. Kalinlik</span>
+        </div>
+
+        <div class="action-bar" style="border-top: 1px solid var(--border);">
+          <div class="action-group">
+            <button type="button" class="btn btn-primary" id="btn-af-live" disabled>
+              SolidCraft'a Canli Ciz (Live MCP)
+            </button>
+            <button type="button" class="btn" id="btn-af-sc" disabled>.sc Indir</button>
+            <button type="button" class="btn" id="btn-af-csv" disabled>Camberline CSV</button>
+          </div>
+          <div class="action-group">
+            <button type="button" class="btn" id="btn-af-png" disabled>SolidCraft PNG Render Al</button>
+            <button type="button" class="btn" id="btn-af-json" disabled>JSON</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel summary-card">
+        <div class="section-header">
+          <h2 class="section-title">Aerodinamik Ozet Tablo</h2>
+          <button type="button" class="btn-link" id="btn-toggle-af-table">Camberline Noktalarini Goster</button>
+        </div>
+        <div class="metrics-grid" id="af-metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">Maks. Kamburluk</div>
+            <div class="metric-value mono" id="m-max-camber">—</div>
+            <div class="metric-sub mono" id="m-max-camber-sub">Konum: —</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Maks. Kalinlik</div>
+            <div class="metric-value mono" id="m-max-thick">—</div>
+            <div class="metric-sub mono" id="m-max-thick-sub">Konum: —</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Camberline Uzunlugu</div>
+            <div class="metric-value mono" id="m-arc-len">—</div>
+            <div class="metric-sub mono" id="m-te-gap">TE Gap: —</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">LE / TE Egim Acisi</div>
+            <div class="metric-value mono" id="m-angles">—</div>
+            <div class="metric-sub mono" id="m-method-label">Yontem: —</div>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="af-table-wrap" style="display: none;">
+          <table class="data-table mono">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>x/c</th>
+                <th>y/c</th>
+                <th>t/c</th>
+                <th>X (mm)</th>
+                <th>Y (mm)</th>
+                <th>Kalinlik (mm)</th>
+              </tr>
+            </thead>
+            <tbody id="af-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== 3B SPLINE TAB ==================== -->
+  <main class="workspace hidden" id="workspace-spline">
+    <aside class="panel sidebar">
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">1. 3B Nokta Listesi (Satir Sirasi Korunur)</h2>
+          <button type="button" class="btn-link" id="btn-load-sample-points">Ornek Yukle</button>
+        </div>
+
+        <div class="dropzone" id="spline-dropzone" style="padding: 10px;">
+          <input type="file" id="spline-file-input" accept=".txt,.csv,.tsv" />
+          <div class="dropzone-main">.txt / .csv yukleyin veya asagiya yapistirin</div>
+        </div>
+
+        <div class="field">
+          <label for="sp-points-text">
+            <span>Koordinatlar (X Y Z)</span>
+            <span class="mono" id="sp-count-label" style="color: var(--ok);">0 nokta</span>
+          </label>
+          <textarea class="points-editor" id="sp-points-text" spellcheck="false" placeholder="1 3 5&#10;2 4 6&#10;4 3 8&#10;5 2 9"></textarea>
+        </div>
+        <p class="hint-text">
+          <code>x y z</code>, <code>x, y, z</code>, <code>x; y; z</code>, <code>X=.. Y=.. Z=..</code> veya basinda sira no olan satirlari otomatik okur.
+        </p>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">2. 3B Spline Parametreleri</h2>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="sp-type">Cizim Tipi</label>
+            <select id="sp-type">
+              <option value="fit" selected>Fit-Point 3B Spline</option>
+              <option value="control">Kontrol Noktali 3B Spline</option>
+              <option value="line">3B Kirik Cizgi (Line)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sp-unit">Koordinat Birimi</label>
+            <select id="sp-unit">
+              <option value="mm" selected>Milimetre (mm)</option>
+              <option value="cm">Santimetre (cm)</option>
+              <option value="m">Metre (m)</option>
+              <option value="in">Inc (in)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="sp-name">3B Sketch Adi</label>
+          <input type="text" id="sp-name" value="Spline3D" />
+        </div>
+
+        <div class="check-list">
+          <label class="check-item">
+            <input type="checkbox" id="sp-closed" />
+            <span>Kapali egri olustur (ilk noktayi sona ekle)</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="sp-mark-points" />
+            <span>Her koordinata ayrica 3B nokta (point3d) yerlestir</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="sp-keep-open" />
+            <span>Cizimden sonra 3B sketch'i acik birak</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="sp-skip-first" />
+            <span>Ilk sutunu (sira no / etiket) her zaman atla</span>
+          </label>
+        </div>
+
+        <details class="advanced">
+          <summary>Gelismis: Mevcut .sc dosyasina ekle</summary>
+          <div class="advanced-body">
+            <div class="field">
+              <label for="sp-base-sc">Mevcut .sc dosyasi (opsiyonel)</label>
+              <input type="file" id="sp-base-sc" accept=".sc,.solidcraft" />
+            </div>
+          </div>
+        </details>
+      </section>
+    </aside>
+
+    <div class="stage-col">
+      <div class="banner" id="spline-banner"></div>
+
+      <section class="panel viewport-card">
+        <div class="viewport-bar">
+          <div class="viewport-bar-left">
+            <div class="segmented" style="width: auto;">
+              <button type="button" class="seg-btn active" id="sp-view-3d">Etkilesimli 3B</button>
+              <button type="button" class="seg-btn" id="sp-view-render">SolidCraft 3B PNG</button>
+            </div>
+          </div>
+          <div class="viewport-bar-right">
+            <span class="coord-readout mono" id="sp-bbox-readout">Surukle: dondur · Tekerlek: yakinlastir</span>
+            <button type="button" class="btn btn-sm" id="sp-orbit-reset">Acilari Sifirla</button>
+          </div>
+        </div>
+
+        <div class="viewport-stage">
+          <canvas id="sp-canvas"></canvas>
+          <div class="render-overlay hidden" id="sp-render-overlay">
+            <img id="sp-render-img" alt="SolidCraft 3B Spline Render" />
+          </div>
+        </div>
+
+        <div class="action-bar" style="border-top: 1px solid var(--border);">
+          <div class="action-group">
+            <button type="button" class="btn btn-primary" id="btn-sp-live" disabled>
+              SolidCraft'a Canli Ciz (Live MCP)
+            </button>
+            <button type="button" class="btn" id="btn-sp-sc" disabled>.sc Indir</button>
+          </div>
+          <div class="action-group">
+            <button type="button" class="btn" id="btn-sp-png" disabled>SolidCraft 3B PNG Render Al</button>
+            <button type="button" class="btn" id="btn-sp-json" disabled>JSON</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel summary-card">
+        <div class="section-header">
+          <h2 class="section-title">Okunan Nokta Sirasi (mm)</h2>
+          <span class="hint-text" id="sp-warn-text"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table mono">
+            <thead>
+              <tr>
+                <th>Sira</th>
+                <th>X (mm)</th>
+                <th>Y (mm)</th>
+                <th>Z (mm)</th>
+              </tr>
+            </thead>
+            <tbody id="sp-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== SETTINGS MODAL ==================== -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-header">
+        <h2 id="settings-title">SolidCraft CLI ve Canli MCP Ayarlari</h2>
+        <button type="button" class="btn btn-sm" id="btn-close-settings">Kapat</button>
+      </div>
+
+      <div class="field">
+        <label for="cfg-cli-path">solidcraft-cli Yolu (bos birakilirsa otomatik bulunur)</label>
+        <input type="text" id="cfg-cli-path" placeholder="Otomatik algila" />
+      </div>
+
+      <div class="field">
+        <label for="cfg-connect-addr">Canli MCP Adresi (opsiyonel, varsayilan otomatik)</label>
+        <input type="text" id="cfg-connect-addr" placeholder="127.0.0.1:27878" />
+      </div>
+
+      <div class="mcp-guide">
+        <strong>SolidCraft Masaustune Canli Cizim (Live MCP) icin:</strong><br />
+        1. SolidCraft Desktop uygulamasini acin.<br />
+        2. <code>Preferences → Assistant → Agents through MCP → Let AI agents connect</code> secenegini aktif edin.<br />
+        3. Bu arayuzdeki <strong>SolidCraft'a Canli Ciz</strong> tusuna basin — cizim acik pencerenizde aninda olusur.
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-primary" id="btn-save-settings">Test Et ve Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Ornek 3B nokta listesi (X, Y, Z - mm)
+# Satir sirasi birebir takip edilir
+0, 0, 0
+15, 5, 10
+30, -8, 22
+45, 12, 18
+60, 0, 35
+75, -10, 28
